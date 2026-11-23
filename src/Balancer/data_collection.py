@@ -15,7 +15,7 @@ motor_group_10 = MotorGroup(motor_group_10_motor_a, motor_group_10_motor_b)
 Inertial = vex.Inertial(vex.Ports.PORT9)
 
 #--------------------Calibration----------------------------------------------------------------------------------------------
-inertial.calibrate()
+Inertial.calibrate()
 wait(10, SECONDS)
 '''
 while inertial.is_calibrating():
@@ -32,9 +32,9 @@ def data_collector(): # Function for SD card data collection and writing
     while True:
         timer = brain.timer.time(MSEC)
             
-        roll = inertial.orientation(OrientationType.ROLL, DEGREES)
-        pitch = inertial.orientation(OrientationType.PITCH, DEGREES)
-        yaw = inertial.orientation(OrientationType.YAW, DEGREES)
+        roll = Inertial.orientation(OrientationType.ROLL, DEGREES)
+        pitch = Inertial.orientation(OrientationType.PITCH, DEGREES)
+        yaw = Inertial.orientation(OrientationType.YAW, DEGREES)
        
         line = "{}, {}, {}, {}\n".format(timer, roll, pitch, yaw)
         brain.sdcard.appendfile("data.csv", bytearray(line, "utf-8"))
@@ -61,9 +61,9 @@ else: # No SD card: Tether
                 
             brain.screen.print("Time: {} Roll: {} Pitch: {} Yaw: {}".format(
     timer,
-    inertial.orientation(OrientationType.ROLL, DEGREES),
-    inertial.orientation(OrientationType.PITCH, DEGREES),
-    inertial.orientation(OrientationType.YAW, DEGREES)
+    Inertial.orientation(OrientationType.ROLL, DEGREES),
+    Inertial.orientation(OrientationType.PITCH, DEGREES),
+    Inertial.orientation(OrientationType.YAW, DEGREES)
 ))
         
             wait(0.1, SECONDS)
