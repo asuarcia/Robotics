@@ -10,23 +10,22 @@ inertial = vex.Inertial(vex.Ports.PORT9)
 
 #--------------------Calibration----------------------------------------------------------------------------------------------
 inertial.calibrate()
+brain.screen.clear_screen()
+brain.screen.set_cursor(1,1)
+brain.screen.print("Inertial Sensor is Calibrating")
 wait(2, SECONDS)
-'''
-while inertial.is_calibrating():
-    brain.screen.clear_screen()
-    brain.screen.set_cursor(1,1)
-    brain.screen.print("Inertial Sensor is Calibrating")
-    wait(50, MSEC)
-'''
+brain.screen.clear_screen()
 #--------------------Controllers---------------------------------------------------------------------------------------------
 
 # P (Proportion)--------------------------------
 
-target = 1.05 #Balance point (If doesn't work then: 0.9-1.2)
+target = 0.45 #Balance point (If doesn't work then: 0.9-1.2)
 Kp = 1.325 # Test for num in volts/degree (to move one degree use x volts)
-Kd = 0.05
+Kd = 0.08
 delta_t = 0.01 # Loop duration
 prev_error = 0
+integral = 0
+Ki = 0.07
 
 
 def read_roll():
@@ -36,6 +35,7 @@ def read_roll():
 def calc_output(error):
     output = Kp * error
     return output
+
 
 while True:
     roll = read_roll()
@@ -47,7 +47,13 @@ while True:
     derivative = delta_e / delta_t # Degrees/Sec
     D_output = Kd * derivative
 
-    output = P_output + D_output 
+    integral += error * delta_t
+    if (error * prev_error) < 0:
+        integral = 0
+
+    I_output = integral * Ki
+
+    output = P_output + I_output + D_output 
   
 
     if output > 12:
