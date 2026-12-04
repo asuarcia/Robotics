@@ -16,14 +16,15 @@ Inertial = vex.Inertial(vex.Ports.PORT9)
 
 #--------------------Calibration----------------------------------------------------------------------------------------------
 Inertial.calibrate()
-wait(10, SECONDS)
-'''
-while inertial.is_calibrating():
-    brain.screen.clear_screen()
-    brain.screen.set_cursor(1,1)
-    brain.screen.print("Inertial Sensor is Calibrating")
+brain.screen.clear_screen()
+brain.screen.set_cursor(1, 1)
+brain.screen.print("Inertial Sensor is Calibrating")
+
+while Inertial.is_calibrating():
     wait(50, MSEC)
-'''
+
+brain.screen.clear_screen()
+
 #--------------------Measure position----------------------------------------------------------------------------------------
 
 def data_collector(): # Function for SD card data collection and writing
@@ -45,28 +46,28 @@ def data_collector(): # Function for SD card data collection and writing
             break
 
 
-if brain.sdcard.is_inserted(): #SD card inserted: Run this
+if brain.sdcard.is_inserted(): # SD card inserted: Run this
     line = "Time:, Roll:, Pitch:, Yaw:\n"
     brain.sdcard.savefile("data.csv", bytearray(line, "utf-8"))
     data_collector()
     brain.screen.clear_screen()
-    brain.screen.set_cursor(1,1)
+    brain.screen.set_cursor(1, 1)
     brain.screen.print("Data collection complete")
 else: # No SD card: Tether 
     brain.timer.clear()
     while True:
-            brain.screen.clear_screen()
-            brain.screen.set_cursor(1,1)
-            timer = brain.timer.time(MSEC)
-                
-            brain.screen.print("Time: {} Roll: {} Pitch: {} Yaw: {}".format(
-    timer,
-    Inertial.orientation(OrientationType.ROLL, DEGREES),
-    Inertial.orientation(OrientationType.PITCH, DEGREES),
-    Inertial.orientation(OrientationType.YAW, DEGREES)
-))
-        
-            wait(0.1, SECONDS)
+        brain.screen.clear_screen()
+        brain.screen.set_cursor(1, 1)
+        timer = brain.timer.time(MSEC)
+            
+        brain.screen.print("Time: {} Roll: {} Pitch: {} Yaw: {}".format(
+            timer,
+            Inertial.orientation(OrientationType.ROLL, DEGREES),
+            Inertial.orientation(OrientationType.PITCH, DEGREES),
+            Inertial.orientation(OrientationType.YAW, DEGREES)
+        ))
+    
+        wait(0.1, SECONDS)
 
-            if timer >= 30000:
-                break
+        if timer >= 30000:
+            break
