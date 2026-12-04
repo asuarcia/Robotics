@@ -1,0 +1,130 @@
+#include "vex.h"
+#include <cmath>
+
+using namespace vex;
+
+// -------------------- Setup --------------------------------------------------
+brain Brain;
+controller Controller1 = controller(primary);
+
+// Verify which port is physically on your left vs. right side
+motor left_motor = motor(PORT19, ratio18_1, true);
+motor right_motor = motor(PORT10, ratio18_1, false);
+inertial Inertial = inertial(PORT9);
+
+// -------------------- Controllers --------------------------------------------
+double base_target = 0.71;   // Stationary balance point
+double max_tilt = 2.5;       // Max degrees to lean when driving forward/backward
+double max_turn = 3.0;       // Max volts added/subtracted for turning
+
+double Kp = 1.3;
+double Ki = 0.07;
+double Kd = 0.08;            // Lower to ~0.025 if standing jitter is still high
+
+double delta_t = 0.01;       // Loop duration (10 ms)
+double prev_error = 0.0;
+double integral = 0.0;
+
+double read_roll() {
+    return Inertial.orientation(roll, degrees);
+}
+
+double calc_output(double error) {
+    return Kp * error;
+}
+
+int main() {
+    // -------------------- Calibration ----------------------------------------
+    Inertial.calibrate();
+    Brain.Screen.clearScreen();
+    Brain.Screen.setCursor(1, 1);
+    Brain.Screen.print("Inertial Sensor is Calibrating...");
+
+    // Wait until calibration finishes completely
+    while (Inertial.isCalibrating()) {
+        wait(20, msec);
+    }
+
+    // Wait for button press so wheels don't spin while leaning against the wall
+    Brain.Screen.clearScreen();
+    Brain.Screen.setCursor(1, 1);
+    Brain.Screen.print("Ready! Stand robot up & press A");
+
+    while (!Controller1.ButtonA.pressing()) {
+        wait(20, msec);
+    }
+
+    Brain.Screen.clearScreen();
+    Brain.Screen.setCursor(1, 1);
+    Brain.Screen.print("Balancing Active");
+
+    // -------------------- Main PID + Drive Loop ------------------------------
+    while (true) {
+        // 1. Read sensor & controller sticks
+        double current_roll = read_roll();
+
+        double joy_forward = Controller1.Axis3.position();
+        if (std::abs(joy_forward) < 5.0) {
+            joy_forward = 0.0;
+        }
+
+        double joy_turn = Controller1.Axis1.position();
+        if (std::abs(joy_turn) < 5.0) {
+            joy_turn = 0.0;
+        }
+
+        // 2. Shift balance target based on forward/backward stick
+        double drive_offset = (joy_forward / 100.0) * max_tilt;
+        double current_target = base_target + drive_offset;
+        double error = current_target - current_roll;
+
+        // 3. PID balance calculation
+        double P_output = calc_output(error);
+
+        double delta_e = error - prev_error;
+        double derivative = delta_e / delta_t; // Degrees/Sec
+        double D_output = Kd * derivative;
+
+        integral += error * delta_t;
+        if ((error * prev_error) < 0.0) {
+            integral = 0.0;
+        }
+        double I_output = integral * Ki;
+
+        double balance_output = P_output + I_output + D_output;
+
+        // 4. Combine balance voltage + differential turn voltage
+        double turn_output = (joy_turn / 100.0) * max_turn;
+        double left_output = balance_output + turn_output;
+        double right_output = balance_output - turn_output;
+
+        // 5. Clamp both motors individually to -12..12 V
+        if (left_output > 12.0) {
+            left_output = 12.0;
+        } else if (left_output < -12.0) {
+            left_output = -12.0;
+        }
+
+        if (right_output > 12.0) {
+            right_output = 12.0;
+        } else if (right_output < -12.0) {
+            right_output = -12.0;
+        }
+
+        // 6. Tip-over safety shutoff
+        if (std::abs(current_roll) >= 35.0) {
+            left_motor.stop();
+            right_motor.stop();
+            break;
+        }
+
+        // 7. Spin left and right wheels independently
+        left_motor.spin(forward, left_output, volt);
+        right_motor.spin(forward, right_output, volt);
+
+        wait(10, msec);
+        prev_error = error;
+    }
+
+    return 0;
+}
